@@ -1,37 +1,13 @@
-r"""交互式切换 Claude Code 的 provider 与模型组。
+r"""交互式切换 Claude Code 的服务与模型组。
 
-provider 定义网关地址、token 来源环境变量与附加请求头，均取自环境变量（定义在
-仓库外的 ~/.zshrc，缺任一项即中止）：
+服务定义、环境变量名、固定候选及路由规则来自被 Git 忽略的本地 JSON 配置。
+地址、凭据和附加请求头的值仍从环境变量读取，不保存在本地配置中。
+模型列表可来自 HTTP 接口或原生二进制，失败时使用缓存与本地快照。
+快照保存在 ~/.local/state/model-switcher/，旧快照仅作为只读迁移来源。
 
-- llmtoken → 网关 LLMTOKEN_BASE_URL，token 取自 LLMTOKEN_API_KEY
-- tclaude  → 网关 TCLAUDE_BASE_URL， token 取自 TCLAUDE_AUTH_TOKEN
-             附加 User-Agent 取自 TCLAUDE_USER_AGENT
-
-模型组由上游模型列表自动派生，不再手工维护：
-
-- Claude Code 发送请求前会剥掉模型名末尾的 [1m]（二进制内的
-  `replace(/(\[1m\])+$/i, "")`），因此贴 [1m] 只影响 Claude Code 认定的窗口，
-  不影响上游收到的 wire id。窗口由 model_windows 按「模型 id 自带声明 → 网关 tags →
-  models.dev → 快照旧值」判定，只有 ≥1M 才贴；查不到一律不贴（宁可让 Claude Code
-  提前 compact，也不要让它以为有 1M 而永不 compact）。
-- tclaude 的 wire id 形如 claude-opus-5-1m，其 `-1m` 后缀即窗口声明，同样按上面
-  的规则贴 [1m]——Claude Code 剥掉后缀后发出的仍是不带方括号的原 id。
-- tclaude 的权威模型清单内嵌在其原生二进制里（每条含 wire id 与显示名），
-  无需启动 daemon 即可读取；`/v1/models` 端点返回的是显示名方言，直连会 404。
-
-切换时更新 ~/.claude.json 的 env 段：ANTHROPIC_BASE_URL、ANTHROPIC_AUTH_TOKEN、
-ANTHROPIC_DEFAULT_{OPUS,SONNET,HAIKU}_MODEL、CLAUDE_CODE_MAX_CONTEXT_TOKENS，以及
-ANTHROPIC_CUSTOM_HEADERS（切回无附加头的 provider 时清除）。窗口 env 只对不贴 [1m]
-的模型有意义（贴了的话 Claude Code 直接短路成 1M），取各槽位窗口的最小值——一个值
-服务所有模型，取最小的那个才不会被撑爆；全部贴了 [1m] 或窗口未知时不写。
-
-主模型写在 ~/.claude/settings.json 的 model，而不是 ANTHROPIC_MODEL：启动时 env 优先级
-高于 settings，若写 env，/model 里按 Enter「设为默认」会在下次启动时被覆盖。同时把当前
-provider 的模型组写进 settings 的 modelPicker，使 /model 候选即为这些模型组（用户级
-settings 会热加载，会话中重新打开 /model 即生效；跨 provider 仍需重启，base URL 只在
-启动时读取）。`--sync-picker` 只刷新候选，不切换。
-
-本脚本不硬编码任何凭证或网关地址。
+模型组自动派生；窗口达到 1M 时才添加 [1m]，未知窗口不添加。
+切换时更新 ~/.claude.json 的 env 和 ~/.claude/settings.json 的 model、modelPicker。
+`--sync-picker` 只刷新候选，不切换服务或模型。跨服务切换后需要重启会话。
 """
 
 import json
@@ -53,28 +29,16 @@ from model_windows import load_catalog_windows, pick_window, windows_from_tags
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 CLAUDE_CONFIG = os.path.expanduser("~/.claude.json")
 CLAUDE_SETTINGS = os.path.expanduser("~/.claude/settings.json")
-SNAPSHOT_PATH = os.path.join(SCRIPT_DIR, "model_snapshots.json")
-TCLAUDE_CACHE = os.path.expanduser("~/.tclaude/cache/gateway-models.json")
+LOCAL_CONFIG_PATH = os.environ.get(
+    "MODEL_SWITCHER_CONFIG", os.path.join(SCRIPT_DIR, "switch_model.local.json")
+)
+SNAPSHOT_PATH = os.path.expanduser("~/.local/state/model-switcher/model_snapshots.json")
+LEGACY_SNAPSHOT_PATH = os.path.join(SCRIPT_DIR, "model_snapshots.json")
 CONTEXT_STASH_KEY = "context_env"
 
 HTTP_TIMEOUT = 15
 ONE_M = 1_000_000
 CONTEXT_KEY = "CLAUDE_CODE_MAX_CONTEXT_TOKENS"
-
-REQUIRED_ENV = ("LLMTOKEN_BASE_URL", "TCLAUDE_BASE_URL", "TCLAUDE_USER_AGENT")
-
-PROVIDERS = {
-    "llmtoken": {
-        "base_url": os.environ.get("LLMTOKEN_BASE_URL", ""),
-        "token_env": "LLMTOKEN_API_KEY",
-        "headers": {},
-    },
-    "tclaude": {
-        "base_url": os.environ.get("TCLAUDE_BASE_URL", ""),
-        "token_env": "TCLAUDE_AUTH_TOKEN",
-        "headers": {"User-Agent": os.environ.get("TCLAUDE_USER_AGENT", "")},
-    },
-}
 
 ENV_KEYS = {
     "opus": "ANTHROPIC_DEFAULT_OPUS_MODEL",
@@ -87,23 +51,12 @@ MODEL_KEY = "ANTHROPIC_MODEL"
 # Claude Code 不认识的模型须借用一个已知模型的客户端行为，否则 modelPicker 不展示该行
 BEHAVES_AS = "claude-sonnet-5"
 SYNC_PICKER_FLAG = "--sync-picker"
-
 MIN_OPUS_VERSION = (4, 7)
 
-# ── 模型列表过滤规则 ───────────────────────────────────────
-NON_CHAT = re.compile(
-    r"embedding|image|vision|seedream|whisper|tts"
-    r"|^codex-auto-review$|^nano-jev$|^laya$"
-    r"|-mini$|-lite$|^gemma-|^qwen3\.5-35b|^qwen3\.8-27b",
-    re.I,
-)
 DATE_SUFFIX = re.compile(r"-\d{8}$")
-VARIANT_SUFFIX = re.compile(r"-(external|official|aws|overseas|ptu|demo)$")
-VARIANT_PRIORITY = {"": 0, "-external": 1, "-official": 2}
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 SUFFIX_1M_RE = re.compile(r"(\[1m\])+$", re.I)
 CREDITS_RE = re.compile(r"x([\d.]+)")
-FAMILY_VARIANT_RE = re.compile(r"-(external|official|aws|overseas|ptu|demo|ioa)$")
 VERSION_RE = re.compile(r"\d+(?:\.\d+)*")
 
 # new-api 约定：model_ratio = 1 对应 $2 / 1M 输入 token
@@ -128,7 +81,9 @@ def read_json(path: str) -> dict:
 
 def atomic_write(path: str, content: str):
     """原子写入文本文件（先写临时文件再 rename）。"""
-    fd, tmp_path = tempfile.mkstemp(dir=os.path.dirname(path), suffix=".tmp")
+    directory = os.path.dirname(os.path.abspath(path))
+    os.makedirs(directory, mode=0o700, exist_ok=True)
+    fd, tmp_path = tempfile.mkstemp(dir=directory, suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as tmp:
             tmp.write(content)
@@ -142,22 +97,94 @@ def write_json(path: str, data: dict):
     atomic_write(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
 
 
+def read_state() -> dict:
+    if os.path.isfile(SNAPSHOT_PATH):
+        return read_json(SNAPSHOT_PATH)
+    return read_json(LEGACY_SNAPSHOT_PATH)
+
+
+def load_local_config(path: str) -> dict:
+    data = read_json(path)
+    if not isinstance(data, dict) or any(
+        not isinstance(data.get(key, {}), dict)
+        for key in ("providers", "pinned_models", "filters")
+    ):
+        raise ValueError("本地配置格式无效")
+    for values in data.get("pinned_models", {}).values():
+        if not isinstance(values, list) or not all(isinstance(value, str) for value in values):
+            raise ValueError("本地固定候选格式无效")
+    return data
+
+
+def build_providers(config: dict) -> tuple[dict, tuple[str, ...]]:
+    providers = {}
+    required = []
+    for name, definition in config.get("providers", {}).items():
+        if not isinstance(definition, dict):
+            raise ValueError("本地服务配置格式无效")
+        base_env, token_env = definition.get("base_url_env"), definition.get("token_env")
+        headers_env = definition.get("headers_env", {})
+        if (
+            not isinstance(base_env, str) or not base_env
+            or not isinstance(token_env, str) or not token_env
+            or not isinstance(headers_env, dict)
+            or not all(isinstance(value, str) and value for value in headers_env.values())
+            or definition.get("source", "http") not in ("http", "embedded")
+        ):
+            raise ValueError("本地服务配置格式无效")
+        providers[name] = {
+            **definition,
+            "base_url": os.environ.get(base_env, ""),
+            "headers": {key: os.environ.get(value, "") for key, value in headers_env.items()},
+        }
+        required.extend((base_env, *headers_env.values()))
+    return providers, tuple(dict.fromkeys(required))
+
+
+def compile_filter(config: dict, name: str, default: str, flags: int = 0) -> re.Pattern:
+    pattern = config.get("filters", {}).get(name, default)
+    if not isinstance(pattern, str):
+        raise ValueError("本地模型过滤规则格式无效")
+    try:
+        return re.compile(pattern, flags)
+    except re.error:
+        raise ValueError("本地模型过滤规则无效") from None
+
+
+LOCAL_CONFIG = load_local_config(LOCAL_CONFIG_PATH)
+PROVIDERS, REQUIRED_ENV = build_providers(LOCAL_CONFIG)
+PINNED_MODELS = LOCAL_CONFIG.get("pinned_models", {})
+NON_CHAT = compile_filter(LOCAL_CONFIG, "non_chat", r"embedding|image|vision|whisper|tts", re.I)
+EXCLUDED_PREFIX = compile_filter(LOCAL_CONFIG, "excluded_prefix", r"(?!)")
+VARIANT_SUFFIX = compile_filter(LOCAL_CONFIG, "variant_suffix", r"(?!)")
+FAMILY_VARIANT_RE = compile_filter(LOCAL_CONFIG, "family_variant", r"(?!)")
+VARIANT_PRIORITY = LOCAL_CONFIG.get("filters", {}).get("variant_priority", {"": 0})
+if not isinstance(VARIANT_PRIORITY, dict) or not all(
+    isinstance(key, str) and isinstance(value, int) for key, value in VARIANT_PRIORITY.items()
+):
+    raise ValueError("本地模型排序规则格式无效")
+
+
 # ── 模型列表获取 ───────────────────────────────────────────
 
 
-def llmtoken_get(path: str, token: str) -> dict:
+def provider_get(provider: str, path: str, token: str) -> dict:
     req = urllib.request.Request(
-        f"{PROVIDERS['llmtoken']['base_url']}{path}",
-        headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
+        f"{PROVIDERS[provider]['base_url']}{path}",
+        headers={
+            **PROVIDERS[provider]["headers"],
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/json",
+        },
     )
     with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as resp:
         return json.load(resp)
 
 
-def fetch_llmtoken_pricing(token: str) -> dict[str, dict]:
+def fetch_pricing(provider: str, token: str) -> dict[str, dict]:
     """从 new-api 的 /api/pricing 取按 token 计费模型的 输入/输出 单价（$/1M）与窗口。"""
     prices = {}
-    for m in llmtoken_get("/api/pricing", token)["data"]:
+    for m in provider_get(provider, "/api/pricing", token)["data"]:
         if m.get("quota_type") != 0 or not m.get("model_ratio"):
             continue
         cost_in = m["model_ratio"] * USD_PER_RATIO
@@ -170,41 +197,52 @@ def fetch_llmtoken_pricing(token: str) -> dict[str, dict]:
     return prices
 
 
-def fetch_llmtoken_models(token: str) -> list[dict]:
-    """从 llmtoken 网关拉取模型列表，费率拉取失败时沿用快照中的旧值。"""
-    data = llmtoken_get("/v1/models", token)
+def fetch_http_models(provider: str, token: str) -> list[dict]:
+    """从 HTTP 接口拉取模型列表，费率拉取失败时沿用快照中的旧值。"""
+    data = provider_get(provider, "/v1/models", token)
     models = [{"id": m["id"], "name": m["id"]} for m in data["data"]]
     try:
-        prices = fetch_llmtoken_pricing(token)
-    except (OSError, ValueError, KeyError, TypeError) as exc:
-        shell.log_err(f"获取 llmtoken 费率失败: {exc}")
+        prices = fetch_pricing(provider, token)
+    except (OSError, ValueError, KeyError, TypeError):
+        shell.log_err("获取费率失败，将使用本地数据")
         prices = {
             m["id"]: {k: m[k] for k in PRICE_KEYS if k in m}
-            for m in read_snapshot("llmtoken")
+            for m in read_snapshot(provider)
         }
     for model in models:
         model.update(prices.get(model["id"], {}))
     return models
 
 
-def find_tclaude_binary() -> str | None:
-    """定位 tclaude 原生二进制（bin/tclaude.js 只是平台分发 wrapper）。"""
+def find_embedded_binary(provider: str) -> str | None:
+    """按本地配置定位原生二进制，不执行平台分发 wrapper。"""
+    definition = PROVIDERS[provider]
+    direct = definition.get("binary_path")
+    if direct:
+        candidate = os.path.expanduser(direct)
+        return candidate if os.path.isfile(candidate) else None
+    binary = definition.get("binary", {})
+    if not isinstance(binary, dict) or not all(
+        isinstance(binary.get(key), str) and binary[key]
+        for key in ("wrapper", "namespace", "package_prefix", "filename")
+    ):
+        return None
     pkg_root = os.path.join(
-        os.path.dirname(os.path.dirname(os.path.realpath("/opt/homebrew/bin/tclaude"))),
+        os.path.dirname(os.path.dirname(os.path.realpath(os.path.expanduser(binary["wrapper"])))),
         "node_modules",
-        "@tencent",
+        binary["namespace"],
     )
     if not os.path.isdir(pkg_root):
         return None
     machine = platform.machine().lower()
     arch = "arm64" if machine in ("arm64", "aarch64") else "x64"
-    pkg = f"tclaude-{platform.system().lower()}-{arch}"
-    candidate = os.path.join(pkg_root, pkg, "tclaude")
+    pkg = f"{binary['package_prefix']}-{platform.system().lower()}-{arch}"
+    candidate = os.path.join(pkg_root, pkg, binary["filename"])
     return candidate if os.path.isfile(candidate) else None
 
 
 def extract_embedded_models(binary: str) -> list[dict]:
-    """从 tclaude 二进制中提取内嵌的模型清单（唯一的 wire id 权威来源）。"""
+    """从原生二进制中提取内嵌的模型清单。"""
     with open(binary, "rb") as f:
         blob = f.read()
     match = re.search(rb"\[\s*\{\s*\"credits\"", blob)
@@ -237,17 +275,17 @@ def parse_credits(credits: str | None) -> dict:
     return {"price": f"x{match.group(1)}", "rank": float(match.group(1))}
 
 
-def fetch_tclaude_models() -> list[dict]:
-    binary = find_tclaude_binary()
+def fetch_embedded_models(provider: str) -> list[dict]:
+    binary = find_embedded_binary(provider)
     if binary:
         models = extract_embedded_models(binary)
         if models:
             return models
-    raise OSError("未找到 tclaude 二进制或其中未内嵌模型清单")
+    raise OSError("未找到原生二进制或其中未内嵌模型清单")
 
 
 def read_snapshot(provider: str) -> list[dict]:
-    return read_json(SNAPSHOT_PATH).get(provider, {}).get("models", [])
+    return read_state().get(provider, {}).get("models", [])
 
 
 def fill_windows(provider: str, models: list[dict]) -> list[dict]:
@@ -264,21 +302,19 @@ def fill_windows(provider: str, models: list[dict]) -> list[dict]:
     return models
 
 
-def fetch_tclaude_cache_models(snapshot_models: list[dict]) -> list[dict]:
-    """兜底：读 tclaude 的 gateway-models.json。
-
-    该文件存的是显示名方言（claude-opus-5[1m]），需要用上一次成功抓取时记下的
-    name → wire id 映射还原成可用的 wire id；映射不到的（本轮新上线的模型）原样保留，
-    至少让它在候选里出现。
-    """
+def fetch_cache_models(provider: str, snapshot_models: list[dict]) -> list[dict]:
+    """读取本地缓存，用旧快照的显示名映射还原 wire id。"""
+    path = PROVIDERS[provider].get("cache_path")
+    if not path:
+        return []
     by_name = {m["name"]: m for m in snapshot_models}
-    cached = read_json(TCLAUDE_CACHE).get("models", [])
+    cached = read_json(os.path.expanduser(path)).get("models", [])
     return [by_name.get(m["id"], {"id": m["id"], "name": m["id"]}) for m in cached]
 
 
 def save_snapshot(provider: str, models: list[dict]):
-    """把成功抓到的模型列表存为脚本目录下的最后兜底。"""
-    data = read_json(SNAPSHOT_PATH)
+    """把成功抓到的模型列表存入仓库外的状态目录。"""
+    data = read_state()
     data[provider] = {"models": models}
     write_json(SNAPSHOT_PATH, data)
 
@@ -286,24 +322,24 @@ def save_snapshot(provider: str, models: list[dict]):
 def load_models(provider: str, token: str) -> tuple[list[dict], str]:
     """按 上游 → 缓存 → 本地快照 的顺序取模型列表，返回 (models, 来源)。"""
     try:
-        if provider == "llmtoken":
-            models = fetch_llmtoken_models(token)
+        if PROVIDERS[provider].get("source", "http") == "http":
+            models = fetch_http_models(provider, token)
             origin = "上游接口"
         else:
-            models = fetch_tclaude_models()
-            origin = "tclaude 二进制"
+            models = fetch_embedded_models(provider)
+            origin = "原生二进制"
         models = fill_windows(provider, models)
         save_snapshot(provider, models)
         return models, origin
-    except (OSError, ValueError, KeyError, urllib.error.URLError) as exc:
-        shell.log_err(f"获取 {provider} 模型列表失败: {exc}")
+    except (OSError, ValueError, KeyError, TypeError, urllib.error.URLError):
+        shell.log_err("获取模型列表失败，将尝试本地数据")
 
     snapshot = read_snapshot(provider)
-    if provider == "tclaude":
+    if PROVIDERS[provider].get("cache_path"):
         try:
-            cached = fetch_tclaude_cache_models(snapshot)
+            cached = fetch_cache_models(provider, snapshot)
             if cached:
-                return cached, "tclaude 缓存"
+                return cached, "本地缓存"
         except (OSError, ValueError, KeyError):
             pass
     if snapshot:
@@ -315,7 +351,7 @@ def load_models(provider: str, token: str) -> tuple[list[dict], str]:
 
 
 def normalize_id(model_id: str) -> str:
-    """剥掉 [1m] 后缀、tclaude 的 -1m 后缀与快照日期后缀。"""
+    """剥掉窗口声明后缀与快照日期后缀。"""
     core = SUFFIX_1M_RE.sub("", model_id)
     core = re.sub(r"-1m$", "", core)
     return DATE_SUFFIX.sub("", core)
@@ -384,11 +420,11 @@ def split_claude_family(models: list[dict]) -> tuple[dict, list[dict]]:
 
 
 def pick_others(models: list[dict]) -> list[dict]:
-    """非 Claude 家族：丢弃非对话模型，同名变体按 裸名 > -external > -official 取一个。"""
+    """非 Claude 家族：过滤非对话模型，按本地变体优先级去重。"""
     best: dict[str, tuple[int, dict]] = {}
     for model in models:
         mid = normalize_id(model["id"])
-        if NON_CHAT.search(mid):
+        if NON_CHAT.search(mid) or EXCLUDED_PREFIX.search(mid):
             continue
         match = VARIANT_SUFFIX.search(mid)
         suffix = match.group(0) if match else ""
@@ -399,6 +435,12 @@ def pick_others(models: list[dict]) -> list[dict]:
         if base not in best or priority < best[base][0]:
             best[base] = (priority, model)
     return [entry for _, (_, entry) in sorted(best.items())]
+
+
+def pinned_models(provider: str, models: list[dict]) -> list[dict]:
+    """按完整 id 取出固定候选，上游没有则跳过。"""
+    wanted = set(PINNED_MODELS.get(provider, ()))
+    return [m for m in models if m["id"] in wanted]
 
 
 def derive_groups(provider: str, models: list[dict]) -> dict[str, dict]:
@@ -437,7 +479,12 @@ def derive_groups(provider: str, models: list[dict]) -> dict[str, dict]:
             "haiku": model_id,
         }
 
-    for model in pick_others(others):
+    seen = set()
+    pinned = pinned_models(provider, others)
+    for model in (*pick_others(others), *pinned):
+        if model["id"] in seen:
+            continue
+        seen.add(model["id"])
         model_id = finalize_id(model["id"], windows)
         groups[model_id] = {"opus": model_id, "sonnet": model_id, "haiku": model_id}
     return groups
@@ -522,7 +569,7 @@ def apply_context_window(env: dict, window: int | None) -> bool:
     写的才改写。返回是否真的动过——动了才需要把新值记进快照，否则别把用户的值
     当成"我们写的"记下来。
     """
-    previous = read_json(SNAPSHOT_PATH).get(CONTEXT_STASH_KEY)
+    previous = read_state().get(CONTEXT_STASH_KEY)
     current = env.get(CONTEXT_KEY)
     if current is not None and current != previous:
         return False
@@ -536,7 +583,7 @@ def apply_context_window(env: dict, window: int | None) -> bool:
 
 
 def stash_context_window(value: str | None):
-    data = read_json(SNAPSHOT_PATH)
+    data = read_state()
     if value is None:
         data.pop(CONTEXT_STASH_KEY, None)
     else:
@@ -604,7 +651,7 @@ def model_name(entry: dict) -> str:
 
 
 def model_family(entry: dict) -> str:
-    """去掉变体后缀和版本号：gpt-6-sol / gpt-5.6-sol → gpt-*-sol。"""
+    """去掉本地定义的变体后缀，将版本号替换为通配标记。"""
     return VERSION_RE.sub("*", FAMILY_VARIANT_RE.sub("", model_name(entry)))
 
 
@@ -654,7 +701,7 @@ def load_all_groups(
             windows[provider] = {m["id"]: m.get("window") for m in models}
             all_groups[provider] = derive_groups(provider, models)
             prices[provider] = {m["id"]: m for m in models if "price" in m}
-            shell.log_plain(f"{provider}: {len(models)} 个模型（来源: {source}）")
+            shell.log_plain(f"获取到 {len(models)} 个模型（来源: {source}）")
     return all_groups, prices, windows
 
 
@@ -686,15 +733,15 @@ def sync_picker():
         return
     token = resolve_token(provider)
     if not token:
-        shell.log_err(f"未设置 {PROVIDERS[provider]['token_env']}，已中止")
+        shell.log_err("未设置所选服务的凭据环境变量，已中止")
         return
     all_groups, prices, windows = load_all_groups({provider: token})
     if not all_groups:
-        shell.log_err(f"未能获取 {provider} 的模型列表，已中止")
+        shell.log_err("未能获取所选服务的模型列表，已中止")
         return
     rows = picker_rows(build_entries(all_groups, prices, None))
     update_claude_settings(rows)
-    shell.log_success(f"/model 候选已刷新: {provider} 共 {len(rows)} 项")
+    shell.log_success(f"/model 候选已刷新，共 {len(rows)} 项")
 
 
 def switch_model():
@@ -719,7 +766,8 @@ def switch_model():
         )
 
     current_label = f"{current[0]}:{current[1]}" if current else "未匹配"
-    balance = f" │ llmtoken 余额: {short_balance() or '-'}" if "llmtoken" in tokens else ""
+    show_balance = any(PROVIDERS[provider].get("balance") for provider in tokens)
+    balance = f" │ 余额: {short_balance() or '-'}" if show_balance else ""
     with tempfile.TemporaryDirectory(prefix="switch_model.") as tmp_dir:
         default_file = os.path.join(tmp_dir, "default")
         price_file = os.path.join(tmp_dir, "price")
@@ -737,7 +785,8 @@ def switch_model():
         )
         out, err = shell.run_shell_cmd(cmd, input=render(entries))
     if err:
-        shell.log_err(err)
+        shell.log_err("交互选择失败，已中止")
+        return
     if not out:
         return
 
@@ -755,26 +804,22 @@ def switch_model():
         if apply_context_window(data.setdefault("env", {}), window):
             write_json(CLAUDE_CONFIG, data)
         update_claude_settings(rows)
-        shell.log_plain(f"未变更，仍为 {provider}:{group}（/model 候选已刷新）")
+        shell.log_plain("模型选择未变更，/model 候选已刷新")
         return
 
     update_claude_env(provider, models, tokens[provider], window)
     update_claude_settings(rows, models["opus"])
 
-    shell.log_success(
-        f"已切换: {current_label} → {provider}:{group}\n"
-        f"  baseUrl = {PROVIDERS[provider]['base_url']}\n"
-        f"  opus    = {models['opus']}\n"
-        f"  sonnet  = {models['sonnet']}\n"
-        f"  haiku   = {models['haiku']}\n"
-        f"  context = {window if window else '由 [1m] 或 Claude Code 默认决定'}"
-    )
+    shell.log_success("服务与模型组已切换，配置已保存；请重启会话使服务配置生效")
 
 
 if __name__ == "__main__":
+    if not PROVIDERS:
+        shell.log_err("请先配置 switch_model.local.json，再设置相应环境变量")
+        sys.exit(1)
     missing = [name for name in REQUIRED_ENV if not os.environ.get(name)]
     if missing:
-        shell.log_err(f"未设置 {', '.join(missing)}（应在 ~/.zshrc 中 export），已中止")
+        shell.log_err("缺少本地服务配置所需的环境变量，已中止")
         sys.exit(1)
     if SYNC_PICKER_FLAG in sys.argv[1:]:
         sync_picker()

@@ -57,6 +57,30 @@ play = [
 view_image = [
   { run = '$SCRIPTS_HOME/view_image.sh %s1', block = true, desc = "View in terminal (kitten icat)", for = "macos" },
 ]
+typora = [
+  { run = 'open -a Typora %s', orphan = true, desc = "Typora", for = "macos" },
+]
+edge = [
+  { run = 'open -a "Microsoft Edge" %s', orphan = true, desc = "Edge", for = "macos" },
+]
+pages = [
+  { run = 'open -a Pages %s', orphan = true, desc = "Pages", for = "macos" },
+]
+numbers = [
+  { run = 'open -a Numbers %s', orphan = true, desc = "Numbers", for = "macos" },
+]
+keynote = [
+  { run = 'open -a Keynote %s', orphan = true, desc = "Keynote", for = "macos" },
+]
+sqlite = [
+  { run = 'open -a SQLiteStudio %s', orphan = true, desc = "SQLiteStudio", for = "macos" },
+]
+fontbook = [
+  { run = 'open -a "Font Book" %s', orphan = true, desc = "Font Book", for = "macos" },
+]
+acrobat = [
+  { run = 'open -a "Acrobat Reader" %s', orphan = true, desc = "Acrobat", for = "macos" },
+]
 
 [open]
 rules = [
@@ -64,6 +88,26 @@ rules = [
   { url = "*/", use = [
     "edit",
     "open",
+    "reveal",
+  ] },
+  # Markdown：o 仍是 nvim，O 可选 Typora
+  { url = "*.{md,markdown}", use = [
+    "edit",
+    "typora",
+    "open_with",
+    "reveal",
+  ] },
+  # HTML：o 仍是 nvim，O 可选 Edge
+  { url = "*.{html,htm}", use = [
+    "edit",
+    "edge",
+    "open_with",
+    "reveal",
+  ] },
+  # CSV 在 text/* 之前，否则 o 仍进 nvim
+  { url = "*.csv", use = [
+    "numbers",
+    "open_with",
     "reveal",
   ] },
   # Text
@@ -87,6 +131,34 @@ rules = [
   # Archive 压缩文件优先解压缩
   { mime = "application/{zip,rar,7z*,tar,gzip,xz,zstd,bzip*,lzma,compress,archive,cpio,arj,xar,ms-cab*}", use = [
     "extract",
+    "reveal",
+  ] },
+  # Office / iWork
+  { url = "*.{doc,docx,pages,rtf}", use = [
+    "pages",
+    "open_with",
+    "reveal",
+  ] },
+  { url = "*.{xls,xlsx,numbers}", use = [
+    "numbers",
+    "open_with",
+    "reveal",
+  ] },
+  { url = "*.{ppt,pptx,key}", use = [
+    "keynote",
+    "open_with",
+    "reveal",
+  ] },
+  # SQLite
+  { url = "*.{sqlite,sqlite3,db}", use = [
+    "sqlite",
+    "open_with",
+    "reveal",
+  ] },
+  # Font
+  { url = "*.{ttf,otf,ttc}", use = [
+    "fontbook",
+    "open_with",
     "reveal",
   ] },
   # JSON
@@ -116,11 +188,8 @@ rules = [
     "reveal",
   ] },
   # PDF
-  { mime = "application/pdf", use = [
-    "open",
-    "reveal",
-  ] },
   { url = "*.pdf", use = [
+    "acrobat",
     "open",
     "reveal",
   ] },

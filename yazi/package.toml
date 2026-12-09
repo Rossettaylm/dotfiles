@@ -50,8 +50,8 @@ hash = "78d2c8dac3542b5616288f3688d145a8"
 
 [[plugin.deps]]
 use = "Rossettaylm/system-clipboard"
-rev = "d1103d4"
-hash = "866f28140eedcf7d309400b4517ad7a4"
+rev = "4fa4e3c"
+hash = "462993de3a566a94f8b4deed1ea9aa74"
 
 [[plugin.deps]]
 use = "Rossettaylm/lazygit"

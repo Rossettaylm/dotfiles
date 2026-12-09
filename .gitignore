@@ -56,6 +56,10 @@ yazi/*
 !yazi/yazi.toml
 !yazi/keymap.toml
 !yazi/theme.toml
+!yazi/README.md
+!yazi/plugins/
+!yazi/plugins/local-*.yazi/
+!yazi/plugins/local-*.yazi/**
 
 # ── Ghostty ──────────────────────────────────────────
 !ghostty/
@@ -100,8 +104,10 @@ yazi/*
 **/.claude/
 **/*_cache*
 
-# ── 运行时快照（含内部模型目录，勿入库） ─────────────
+# ── 本地私有配置与运行时快照 ─────────────────────────
+zsh/fzf/claude/switch_model.local.json
 zsh/fzf/claude/model_snapshots.json
+zsh/fzf/claude/*.tmp
 
 # ── Thirdparty submodules ────────────────────────────
 !thirdparty/

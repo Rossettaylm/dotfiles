@@ -13,8 +13,7 @@ prepend_keymap = [
   # diff
   { on = "<C-d>", run = "plugin diff", desc = "Diff the selected with the hovered file" },
 
-  # need "https://github.com/Slackadays/ClipBoard" "brew install clipboard" 
-  { on = "<C-y>", run = "plugin system-clipboard", desc = "Copy file with clipboard project" },
+  { on = "<C-y>", run = "plugin system-clipboard", desc = "Copy files to system clipboard" },
 
   # lazygit
   { on = ["g", "l"], run = "plugin lazygit", desc = "open lazygit" },
