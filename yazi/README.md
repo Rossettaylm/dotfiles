@@ -55,3 +55,17 @@ ya pkg upgrade
 ```sh
 lua yazi/plugins/local-git-branch.yazi/tests.lua
 ```
+
+## 本地插件：local-terminal
+
+在当前浏览目录打开临时浮动终端（`keymap.toml` 默认绑定 `!`）：
+
+- 在 `tmux` 内时，以 Yazi 所在 pane 为父宿主，按其宽高的 80%（向下取整，含边框）打开临时交互 shell，并居中于该 pane，而非整个终端；定位计入状态栏和视口偏移。工作目录为 `cx.active.current.cwd`，不改动全局 `scratch` 会话及 `Alt+f` 行为。
+- 不在 `tmux` 内时，回退为 Yazi 阻塞全屏交互 shell（退出 shell 后恢复 Yazi）。
+- 虚拟/远程目录会弹出提示并拒绝启动；若需退出浮窗，输入 `exit` / `Ctrl+D` 或按 `Esc` / `Ctrl+C` 关闭。
+
+从 dotfiles 根目录运行回归测试：
+
+```sh
+lua yazi/plugins/local-terminal.yazi/tests.lua
+```
