@@ -1,0 +1,4 @@
+[delta]
+    features = line-numbers navigate
+    syntax-theme = Catppuccin Mocha
+    tabs = 4
