@@ -1,4 +1,12 @@
 #command
+\e\e quit
 J noaction 7j
 K noaction 7k
-\e quit
+\e[B forw-line
+\e[A back-line
+\eOB forw-line
+\eOA back-line
+\e[C right-scroll
+\e[D left-scroll
+\eOC right-scroll
+\eOD left-scroll
