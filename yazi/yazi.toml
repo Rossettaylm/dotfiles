@@ -128,6 +128,11 @@ rules = [
     "play",
     "reveal",
   ] },
+  # DMG：o 用系统默认方式挂载
+  { url = "*.dmg", use = [
+    "open",
+    "reveal",
+  ] },
   # Archive 压缩文件优先解压缩
   { mime = "application/{zip,rar,7z*,tar,gzip,xz,zstd,bzip*,lzma,compress,archive,cpio,arj,xar,ms-cab*}", use = [
     "extract",
