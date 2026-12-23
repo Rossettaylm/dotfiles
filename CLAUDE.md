@@ -4,15 +4,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 项目概述
 
-macOS 开发环境的 dotfiles 配置仓库，位于 `~/.config`，通过 cron 定时执行 `sync.sh` 自动提交并推送到 GitHub。
+macOS 开发环境的 dotfiles 配置仓库，位于 `~/.config`。
 
 ## 常用命令
 
 ```bash
-# 手动同步配置到 GitHub
-./sync.sh
-
-# 一键初始化开发环境（Homebrew 依赖 + Git + FZF + oh-my-zsh + Yazi 等）
+# 一键初始化开发环境（Homebrew 依赖 + Git + FZF + Yazi 等）
 python3 setup.py
 ```
 
@@ -33,7 +30,7 @@ python3 setup.py
 - `zoxide.zsh` → zoxide 集成（`cd` 被重映射为 `z`）
 - `macenv.zsh` → macOS 专属配置（条件加载）
 
-Zsh 插件通过 oh-my-zsh 管理（`zsh/oh-my-zsh/`），启用的插件：git, sudo, web-search, zsh-syntax-highlighting, zsh-autosuggestions, fzf-tab。
+Zsh 插件以 git submodule 放在 `zsh/plugins/`，由 `plugins.zsh` 加载：zsh-defer、fzf-tab、zsh-autosuggestions、zsh-syntax-highlighting。
 
 ### FZF 工具脚本 (`zsh/fzf/`)
 
@@ -54,13 +51,12 @@ Python 脚本共享 `pyutils/` 模块（`shell.py` 封装命令执行，`git.py`
 ### 其他配置目录
 
 - `ghostty/` → Ghostty 终端模拟器
-- `zellij/` → 终端复用器（含主题）
+- `tmux/` → 终端复用器
 - `yazi/` → 终端文件管理器（含主题和插件，通过 `package.toml` 管理）
-- `aerospace/` → 平铺式窗口管理器
 - `lazygit/` → Git TUI
-- `scripts/` → 实用脚本（`gpu` 推送当前分支, `autocm` 快速提交, `nvimsh` 等）
-- `setup_dep/` → 初始化依赖模块（brew, git, fzf, omz, claude_code 等）
-- `thirdparty/` → 第三方子模块（fzf）
+- `scripts/` → 实用脚本（`gpu` 推送当前分支, `cm` 快速提交, `nvimsh` 等）
+- `setup_dep/` → 初始化依赖模块（brew, git, fzf, tmux 等）
+- `thirdparty/` → 第三方子模块（fzf、tpm）
 
 ### 技术文档 (`documents/`)
 

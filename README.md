@@ -18,7 +18,7 @@ A modular, self-bootstrapping dotfiles setup covering the full terminal developm
 | Shell | Zsh (submodule-managed plugins, no oh-my-zsh) |
 | Prompt | Starship |
 | Shell history | Atuin (Ctrl-H panel) |
-| Multiplexer | Tmux (Zellij-style keybinds) + Zellij |
+| Multiplexer | Tmux |
 | File manager | Yazi |
 | Terminal | Ghostty |
 | Fuzzy finder | FZF + custom Python tools |
@@ -26,7 +26,7 @@ A modular, self-bootstrapping dotfiles setup covering the full terminal developm
 | Window manager | *(AeroSpace config has been removed)* |
 
 > [!NOTE]
-> The repo is cross-platform: setup, sync timer and env vars all branch on `uname`. macOS is the primary target; Linux (systemd user timer with crontab fallback, Homebrew on Linux) is supported as a secondary target, including headless servers with no browser.
+> The repo is cross-platform: setup and env vars branch on `uname`. macOS is the primary target; Linux (Homebrew on Linux, crontab for the brew cache job) is supported as a secondary target, including headless servers with no browser.
 
 ## Prerequisites
 
@@ -46,18 +46,14 @@ python3 ~/.config/setup.py
 
 `setup.py` runs the following steps in order:
 
-1. Git / GitHub: SSH key setup, host-key seeding, and remote wiring + submodule update
+1. Git / GitHub: SSH key setup, host-key seeding, and remote wiring + submodule update (includes zsh plugins, fzf, tpm)
 2. FZF install / link
-3. Zsh plugins (submodule init: zsh-defer, fzf-tab, zsh-autosuggestions, zsh-syntax-highlighting)
-4. Homebrew dependencies from `dep.txt` (plus `dep_macos.txt` on macOS)
-5. Node tools: claude-code via npm on Linux, Cursor CLI via its install script
-6. Shell (`~/.zshrc`) + Git global config
-7. Auto-sync timer (macOS crontab / Linux systemd user timer, crontab fallback)
-8. Claude Code config
-9. AI notification hooks
-10. Yazi plugins (`ya pkg install`)
-11. Tmux plugins via TPM
-12. Zellij plugins (`zjstatus.wasm`)
+3. Homebrew dependencies from `dep.txt` (plus `dep_macos.txt` on macOS), then `bat cache --build`
+4. Node tools: latest claude-code via npm on Linux, Cursor CLI via its install script
+5. Shell (`~/.zshrc`) + Git global config
+6. Brew cache timer (macOS LaunchAgent / Linux crontab), daily 06:00
+7. Yazi plugins (`ya pkg install`)
+8. Tmux plugins via TPM
 
 > [!NOTE]
 > No browser required. If no SSH key exists, `setup.py` generates one and prints the
@@ -155,10 +151,10 @@ Interactive CLI tools in `zsh/fzf/`, built on FZF + Python 3. Shared utilities i
 |----------|-------|
 | **`git/`** | `gco.py` (checkout), `git_log.py`, `git_remove_branch.py`, `git_merge_branch.py`, `git_cherry_pick.py`, `git_stash.py`, `git_select_branch.py`, `git_show_branches.py`, `git_checkout_from_origin.py`, `get_cur_branch.py`, `merge_master.py` |
 | **`brew/`** | `brew_install.py`, `brew_uninstall.py`, `brew_preview.sh`, `update_brew_cache.py` (+ cached JSON / online package list) |
-| **`claude/`** | `skill_install.py`, `skill_manage.py`, `switch_model.py`, `update_skill_cache.py` (+ skill cache) |
+| **`claude/`** | `skill_install.py`, `skill_manage.py`, `switch_model.py` (+ skill cache) |
 | **`file/`** | `file_preview.py`, `recent_files.py` |
 | **`process/`** | `kill_process.py`, `kill_socket.py` |
-| **`system/`** | `app_launcher.py`, `env_browser.py`, `ssh_connect.py`, `tldr_browser.py`, `adb_device.py`, `cmd_browser.py`, `tmux_sessions.py`, `tmux_delete_session.py`, `zellij_sessions.py`, `zellij_delete_session.py` |
+| **`system/`** | `app_launcher.py`, `env_browser.py`, `ssh_connect.py`, `tldr_browser.py`, `adb_device.py`, `cmd_browser.py`, `tmux_sessions.py`, `tmux_delete_session.py` |
 
 ### Tmux
 
@@ -191,10 +187,6 @@ Helper scripts in `tmux/scripts/`:
 
 > [!TIP]
 > Ghostty explicitly unbinds its own split shortcuts so they don't conflict with Tmux Alt bindings.
-
-### Zellij
-
-Config: `zellij/config.kdl`, with layouts in `zellij/layouts/` and themes in `zellij/themes/` (rose-pine). The status-bar plugin `zjstatus.wasm` lives in `zellij/plugins/` and is installed during setup. Aliases: `zj` (zellij), `za` (attach -c), `zr` (run), `zs`/`zd` (fzf session switch/delete).
 
 ### Yazi
 
@@ -245,53 +237,33 @@ claude-code) live in `dep_macos.txt` and are loaded only on Darwin. Core tools b
 |----------|----------|
 | Editor | `neovim` |
 | Terminal | `ghostty` *(macOS)* |
-| Shell | `starship` (prompt) — *zsh is system default, atuin installed separately* |
+| Shell | `starship` `atuin` — *zsh is system default* |
 | Multiplexer | `tmux` |
 | Shell utilities | `ripgrep` `fd` `eza` `bat` `zoxide` `tldr` `dust` `tree` |
-| Git | `git` `git-lfs` `git-delta` `lazygit` |
+| Git | `git` `git-lfs` `gh` `git-delta` `lazygit` |
 | File manager | `yazi` `chafa` `ffmpegthumbnailer` `imagemagick` `poppler` |
 | Preview | `glow` `hexyl` `mediainfo` `ouch` |
 | System monitoring | `bottom` `btop` `procs` |
 | Fonts | `font-commit-mono-nerd-font` *(macOS)* |
 | Dev tooling | `node` `cmake` `pyright` `tree-sitter-cli` `stylua` |
-| Misc | `neofetch` `clipboard` |
-| AI | `claude-code` *(macOS cask; Linux installs it via npm)* |
+| Misc | `clipboard` `jq` |
+| AI | `claude-code` *(macOS cask; Linux installs `@anthropic-ai/claude-code@latest` via npm)* |
+| macOS extras | `terminal-notifier` `kitty` |
 
-## Auto-sync
+## Brew cache
 
-`sync.sh` is registered as a scheduled job during setup. On each run it:
-
-1. Updates the `thirdparty/fzf` submodule to latest master
-2. Stages all changes
-3. Commits with a timestamp message
-4. Pushes to the current branch on GitHub
-
-Logs are written to `.sync.log`.
-
-```bash
-# Run manually
-./sync.sh
-```
-
-The setup registers **four** scheduled jobs (idempotent):
+Setup registers one scheduled job: refresh the Homebrew package cache used by the fzf brew tools.
 
 | Job | Schedule | Platform | Target |
 |-----|----------|----------|--------|
-| dotfiles sync | daily 08:00 | macOS crontab | `sync.sh` |
-| dotfiles sync | daily 08:00 (persistent) | Linux systemd user timer (`config-sync.timer`) | `sync.sh` |
-| brew cache update | daily 06:00 | crontab (both) | `zsh/fzf/brew/update_brew_cache.py` |
-| claude skill cache update | weekly Thu 06:00 | crontab (both) | `zsh/fzf/claude/update_skill_cache.py` |
-
-> [!NOTE]
-> On Linux the sync job prefers a systemd user timer. When the systemd user manager is
-> unreachable (containers, plain SSH sessions with no D-Bus), setup falls back to crontab
-> for all four jobs.
+| brew cache update | daily 06:00 | macOS LaunchAgent `com.lyman.brew-cache` | `zsh/fzf/brew/update_brew_cache.py` |
+| brew cache update | daily 06:00 | Linux crontab | `zsh/fzf/brew/update_brew_cache.py` |
 
 ## Repository Structure
 
 `.gitignore` uses a **whitelist strategy**: all files are ignored by default (`*`), and directories are explicitly included with `!dirname/` rules. Add a new `!` rule when tracking a new config directory.
 
-Tracked top-level directories: `zsh/`, `nvim/`, `tmux/`, `zellij/`, `yazi/`, `ghostty/`, `lazygit/`, `scripts/`, `themes/`, `bat/`, `neofetch/`, `bottom/`, `git/`, `gh/`, `starship/`, `thirdparty/` (fzf + tpm submodules), `setup_dep/`, plus root files `setup.py`, `sync.sh`, `dep.txt`, `dep_macos.txt`, `README.md`, `CLAUDE.md`.
+Tracked top-level directories: `zsh/`, `nvim/`, `tmux/`, `yazi/`, `ghostty/`, `lazygit/`, `scripts/`, `themes/`, `bat/`, `bottom/`, `git/`, `gh/`, `starship/`, `thirdparty/` (fzf + tpm submodules), `setup_dep/`, plus root files `setup.py`, `dep.txt`, `dep_macos.txt`, `README.md`, `CLAUDE.md`.
 
 The whitelist is per-directory, so a few entries are narrower than they first appear — the table below mirrors the actual `.gitignore` rules:
 
@@ -301,10 +273,9 @@ The whitelist is per-directory, so a few entries are narrower than they first ap
 | `nvim/` | `!nvim/init.lua`, `!nvim/lazy-lock.json`, `!nvim/lua/**` | Only `init.lua`, `lazy-lock.json`, and `lua/**` — not the rest of `nvim/` |
 | `yazi/` | explicit file allowlist | Only `init.lua`, `package.toml`, `yazi.toml`, `keymap.toml`, `theme.toml` — not `yazi/**` |
 | `tmux/` | `!tmux/**` (then `tmux/plugins/`) | All of `tmux/` except `tmux/plugins/` (gitignored) |
-| `zellij/` | `!zellij/**` (then `zellij/plugins/`) | All of `zellij/` except `zellij/plugins/` (gitignored) |
 
 > [!NOTE]
-> A few `.gitignore` whitelist rules target directories that no longer exist in the working tree: `aerospace/`, `nvim.vim.bak/` (VimScript backup), and `alacritty/`. Their `!` rules are inert leftovers rather than active tracking. Other local-only config dirs (e.g. `atuin/`, `nushell/`, `kitty/`, `htop/`, `iterm2/`, `raycast/`, `opencode/`) are present on disk but **not** tracked.
+> Other local-only config dirs (e.g. `atuin/`, `nushell/`, `kitty/`, `htop/`, `iterm2/`, `raycast/`, `opencode/`) are present on disk but **not** tracked.
 
 ## Environment Variables
 

@@ -1,8 +1,9 @@
 git
 git-lfs
+gh
 starship
+atuin
 neovim
-neofetch
 yazi
 ripgrep
 tmux
@@ -12,6 +13,7 @@ stylua
 pyright
 cmake
 fd
+jq
 tree
 lazygit
 bottom

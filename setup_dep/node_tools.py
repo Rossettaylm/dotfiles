@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import sys
 
-CLAUDE_CODE_NPM_PKG = "@anthropic-ai/claude-code"
+CLAUDE_CODE_NPM_PKG = "@anthropic-ai/claude-code@latest"
 CURSOR_INSTALL_URL = "https://cursor.com/install"
 
 

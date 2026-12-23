@@ -1,6 +1,7 @@
 """Homebrew 安装与包管理。"""
 
 import os
+import platform
 import subprocess
 import shutil
 import sys
@@ -48,8 +49,24 @@ def setup_brew_env(prefix: str):
     os.environ["PATH"] = os.pathsep.join(parts)
 
 
+def apply_linux_brew_mirrors():
+    """Linux 首次安装时 env.zsh 还没加载，先写入与之相同的镜像。"""
+    if platform.system() != "Linux":
+        return
+    mirrors = {
+        "HOMEBREW_NO_AUTO_UPDATE": "1",
+        "HOMEBREW_API_DOMAIN": "https://mirrors.tuna.tsinghua.edu.cn/homebrew-bottles/api",
+        "HOMEBREW_ARTIFACT_DOMAIN": "https://ghcr.nju.edu.cn",
+        "HOMEBREW_BREW_GIT_REMOTE": "https://mirrors.tuna.tsinghua.edu.cn/git/homebrew/brew.git",
+        "HOMEBREW_CORE_GIT_REMOTE": "https://mirrors.tuna.tsinghua.edu.cn/git/homebrew/homebrew-core.git",
+    }
+    for key, value in mirrors.items():
+        os.environ.setdefault(key, value)
+
+
 def ensure_brew() -> str:
     """确保 brew 已安装并可用，返回 brew 路径"""
+    apply_linux_brew_mirrors()
     found = find_brew()
     if found:
         brew, prefix = found
@@ -96,8 +113,19 @@ def read_deps(path: Path) -> list[str]:
 
 
 def brew_install(brew: str, deps: list[str]):
-    """批量安装依赖"""
+    """批量安装依赖；整批失败时逐个重试，仍失败则退出。"""
     if not deps:
         return
     print(f"即将安装 {len(deps)} 个包: {', '.join(deps)}")
-    subprocess.run([brew, "install", *deps], check=False)
+    ret = subprocess.run([brew, "install", *deps], check=False)
+    if ret.returncode == 0:
+        return
+
+    print("批量安装失败，改为逐个安装")
+    failed = []
+    for dep in deps:
+        one = subprocess.run([brew, "install", dep], check=False)
+        if one.returncode != 0:
+            failed.append(dep)
+    if failed:
+        sys.exit("Homebrew 安装失败: " + ", ".join(failed))

@@ -1,6 +1,7 @@
 """Git 全局配置初始化。"""
 
 import subprocess
+from pathlib import Path
 
 # gitconfig 模板：仅保留通用、跨平台内容
 # 去除：[user]（隐私）、[credential]（平台相关）、公司内网 LFS 端点、
@@ -12,8 +13,6 @@ GITCONFIG_TEMPLATE = """\
     longpaths = true
     autocrlf = false
     trustctime = false
-    excludesfile = ~/.gitignore_global
-    attributesfile = ~/.attributes_global
     ignorecase = true
     untrackedcache = true
     safecrlf = false
@@ -67,6 +66,7 @@ def setup_gitconfig():
 
     print("正在配置 ~/.gitconfig ...")
     parser = configparser.RawConfigParser()
+    parser.optionxform = str
     parser.read_string(GITCONFIG_TEMPLATE)
 
     for section in parser.sections():
@@ -84,4 +84,21 @@ def setup_gitconfig():
             )
             if ret.returncode != 0:
                 print(f"  警告: 设置 [{section}] {key} 失败，跳过")
+
+    # 旧模板把 excludes/attributes 指到不存在的家目录文件，会盖掉 ~/.config/git/
+    legacy = {
+        "core.excludesfile": {"~/.gitignore_global", str(Path.home() / ".gitignore_global")},
+        "core.attributesfile": {"~/.attributes_global", str(Path.home() / ".attributes_global")},
+    }
+    for git_key, old_values in legacy.items():
+        current = subprocess.run(
+            ["git", "config", "--global", "--get", git_key],
+            capture_output=True, text=True, check=False,
+        )
+        if current.returncode == 0 and current.stdout.strip() in old_values:
+            subprocess.run(
+                ["git", "config", "--global", "--unset", git_key],
+                check=False,
+            )
+            print(f"  已移除旧的 {git_key}")
     print("~/.gitconfig 配置完成")

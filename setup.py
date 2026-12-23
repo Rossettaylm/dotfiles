@@ -101,19 +101,7 @@ def main():
         step_fail(f"FZF 安装失败: {e}")
         sys.exit(1)
 
-    # ── 3. Zsh 插件（submodule） ──
-    step_start("Zsh 插件（submodule）")
-    try:
-        from setup_dep.plugins import init_plugins
-        init_plugins(repo_root)
-        step_ok("Zsh 插件初始化完成")
-    except SystemExit:
-        raise
-    except Exception as e:
-        step_fail(f"Zsh 插件初始化失败: {e}")
-        sys.exit(1)
-
-    # ── 4. Homebrew ──
+    # ── 3. Homebrew ──
     step_start("Homebrew 依赖")
     try:
         import platform
@@ -126,6 +114,7 @@ def main():
             step_info(f"含 macOS 专属 {len(mac_deps)} 个包")
         step_info(f"共 {len(deps)} 个包")
         brew_install(brew, deps)
+        subprocess.run(["bat", "cache", "--build"], check=True)
         step_ok("Homebrew 依赖安装完成")
     except SystemExit:
         raise
@@ -133,7 +122,7 @@ def main():
         step_fail(f"Homebrew 安装失败: {e}")
         sys.exit(1)
 
-    # ── 5. Node 工具（claude-code / cursor CLI） ──
+    # ── 4. Node 工具（claude-code / cursor CLI） ──
     step_start("Node 工具")
     try:
         from setup_dep.node_tools import init_node_tools
@@ -145,7 +134,7 @@ def main():
         step_fail(f"Node 工具安装失败: {e}")
         sys.exit(1)
 
-    # ── 6. Shell & Git config ──
+    # ── 5. Shell & Git config ──
     step_start("Shell / Git 全局配置")
     try:
         from setup_dep.shell_config import setup_zshrc
@@ -159,43 +148,19 @@ def main():
         step_fail(f"配置失败: {e}")
         sys.exit(1)
 
-    # ── 7. 定时同步任务 ──
-    step_start("定时同步任务")
+    # ── 6. Brew cache 定时任务 ──
+    step_start("Brew cache 定时任务")
     try:
-        from setup_dep.sync_timer import setup_sync_timer
-        setup_sync_timer(repo_root)
-        step_ok("同步任务配置完成")
+        from setup_dep.brew_cache_timer import setup_brew_cache_timer
+        setup_brew_cache_timer(repo_root)
+        step_ok("Brew cache 定时任务配置完成")
     except SystemExit:
         raise
     except Exception as e:
-        step_fail(f"同步任务配置失败: {e}")
+        step_fail(f"Brew cache 定时任务配置失败: {e}")
         sys.exit(1)
 
-    # ── 8. Claude Code ──
-    step_start("Claude Code")
-    try:
-        from setup_dep.claude_code import init_claude_code
-        init_claude_code()
-        step_ok("Claude Code 配置完成")
-    except SystemExit:
-        raise
-    except Exception as e:
-        step_fail(f"Claude Code 配置失败: {e}")
-        sys.exit(1)
-
-    # ── 9. AI 通知 Hooks ──
-    step_start("AI 通知 Hooks")
-    try:
-        from setup_dep.ai_hooks import inject_ai_hooks
-        inject_ai_hooks()
-        step_ok("AI Hooks 注入完成")
-    except SystemExit:
-        raise
-    except Exception as e:
-        step_fail(f"AI Hooks 注入失败: {e}")
-        sys.exit(1)
-
-    # ── 10. Yazi 插件 ──
+    # ── 7. Yazi 插件 ──
     step_start("Yazi 插件")
     try:
         subprocess.run(["ya", "pkg", "install"], check=True)
@@ -206,28 +171,16 @@ def main():
         step_fail("Yazi 插件安装失败")
         sys.exit(1)
 
-    # ── 11. Tmux 插件 ──
+    # ── 8. Tmux 插件 ──
     step_start("Tmux 插件")
     try:
         from setup_dep.tmux import init_tmux
-        init_tmux()
+        init_tmux(repo_root)
         step_ok("Tmux 插件安装完成")
     except SystemExit:
         raise
     except Exception as e:
         step_fail(f"Tmux 插件安装失败: {e}")
-        sys.exit(1)
-
-    # ── 12. Zellij 插件 ──
-    step_start("Zellij 插件")
-    try:
-        from setup_dep.zellij_plugins import init_zellij_plugins
-        init_zellij_plugins()
-        step_ok("Zellij 插件安装完成")
-    except SystemExit:
-        raise
-    except Exception as e:
-        step_fail(f"Zellij 插件安装失败: {e}")
         sys.exit(1)
 
     # ── 完成 ──

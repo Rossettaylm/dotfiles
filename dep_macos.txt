@@ -3,3 +3,5 @@
 ghostty
 font-commit-mono-nerd-font
 claude-code
+terminal-notifier
+kitty

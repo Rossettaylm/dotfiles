@@ -38,7 +38,6 @@ alias cmr="cmake_run"
 
 # ── 环境 ──────────────────────────────────────────────────────
 alias base="conda activate base"
-alias neo="neofetch"
 alias ppath='echo $PATH | tr ":" "\n"'
 
 # ── Brew（fzf 交互）──────────────────────────────────────────
@@ -68,13 +67,6 @@ alias gsb="python3 $ZSH_HOME/fzf/git/git_select_branch.py | tee >(cb)"
 alias gb="python3 $ZSH_HOME/fzf/git/git_show_branches.py | tee >(cb)"
 alias curb="python3 $ZSH_HOME/fzf/git/get_cur_branch.py | tee >(cb)"
 alias glogc='glog $(git branch --show-current)'
-
-# ── Zellij ────────────────────────────────────────────────────
-alias zj="zellij"
-alias za="zellij attach -c"
-alias zr="zellij run -i -- "
-alias zs="python3 $ZSH_HOME/fzf/system/zellij_sessions.py"
-alias zd="python3 $ZSH_HOME/fzf/system/zellij_delete_session.py"
 
 # ── Tmux ──────────────────────────────────────────────────────
 alias tm="tmux"
