@@ -1,0 +1,7 @@
+schema = 1
+id = "llm-balance"
+name = "LLM Balance"
+version = "0.1.0"
+description = "llmtoken balance as a widget bar widget."
+icon = "gauge"
+window = "window.luau"

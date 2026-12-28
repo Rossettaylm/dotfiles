@@ -183,6 +183,18 @@ def main():
         step_fail(f"Tmux 插件安装失败: {e}")
         sys.exit(1)
 
+    # ── 9. Tern 配置 ──
+    step_start("Tern 配置")
+    try:
+        from setup_dep.tern import init_tern
+        init_tern(repo_root)
+        step_ok("Tern 配置完成")
+    except SystemExit:
+        raise
+    except Exception as e:
+        step_fail(f"Tern 配置失败: {e}")
+        sys.exit(1)
+
     # ── 完成 ──
     print(f"\n{BOLD}{GREEN}{'=' * 48}")
     print("  ALL DONE — 开发环境初始化完成")

@@ -17,3 +17,7 @@
 [submodule "thirdparty/tpm"]
 	path = thirdparty/tpm
 	url = https://github.com/tmux-plugins/tpm
+[submodule "tern/plugins/gf-tapd"]
+	path = tern/plugins/gf-tapd
+	url = git@github.com:Rossettaylm/tern-gf-tapd.git
+	branch = master
