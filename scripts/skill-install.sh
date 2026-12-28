@@ -8,7 +8,6 @@ set -euo pipefail
 
 SKILLS_DIRS=(
   "$HOME/.claude/skills"
-  "$HOME/.claude-internal/skills"
 )
 TMPDIR_BASE="${TMPDIR:-/tmp}"
 

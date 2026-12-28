@@ -51,7 +51,19 @@ alias glp="git pull && git push"
 alias gst="git status"
 alias gcb="git checkout -b"
 alias gcbbug="git checkout -b personal/lymanyang_bugfix_$(date -u +%Y%m%d)"
+
+# get_cur_brranch && copy
+alias curb="echo $(git_current_branch) | tee >(clipcopy)"
+# merge_master
+alias mma="python3 $HOME/.config/zsh/fzf/merge_master.py"
+# git chekcout -b ... origin/... by fzf
+alias gcborigin="python3 $HOME/.config/zsh/fzf/git_checkout_from_origin.py"
+# lazygit
 alias lg="lazygit"
+
+alias adbid="adb devices | grep -v List | awk '{print \$1}'"
+
+# git push --set-upstream
 alias gpu="$HOME/.config/scripts/gpu"
 alias theme="$HOME/.config/scripts/theme"
 

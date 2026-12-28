@@ -30,6 +30,8 @@ case $(uname) in
     export PATH=$PATH:/opt/homebrew/opt/llvm/bin
     export HOMEBREW_NO_AUTO_UPDATE=1
     export XDG_CONFIG_HOME="$HOME/.config"
+    # Homebrew 安装的补全函数
+    [ -d /opt/homebrew/share/zsh/site-functions ] && fpath=(/opt/homebrew/share/zsh/site-functions $fpath)
 
     # 按设备区分
     case $(hostname -s) in

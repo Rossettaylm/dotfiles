@@ -10,11 +10,13 @@ source $HOME/.config/zsh/env.zsh
 # ── 补全系统 ──────────────────────────────────────────────
 autoload -Uz compinit
 # 每天只重建一次补全缓存，加快启动
-if [[ -n "${ZDOTDIR:-$HOME}/.zcompdump"(#qN.mh+24) ]]; then
+_zcompdump=( ${ZDOTDIR:-$HOME}/.zcompdump(Nmh+24) )
+if (( $#_zcompdump )); then
   compinit
 else
   compinit -C
 fi
+unset _zcompdump
 zstyle ':completion:*' rehash true
 zstyle ':completion:*' menu select
 zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}'  # 大小写不敏感

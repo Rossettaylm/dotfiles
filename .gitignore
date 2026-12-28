@@ -82,6 +82,13 @@ yazi/*
 # ── Less 键位 (lesskey) ─────────────────────────────
 !lesskey
 
+# ── 日报自动化（仅程序，本地环境变量保持忽略） ──────────
+!claude/
+claude/*
+!claude/daily-report-send.sh
+!claude/daily-report-publish.py
+!claude/test_daily_report.py
+
 # ── Python 编译缓存（黑名单） ─────────────────────────
 **/__pycache__/
 **/*.pyc

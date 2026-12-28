@@ -40,6 +40,9 @@
   "widget_look": "pills",
   "opacity": 80,
   "blur": 30,
+  "git": {
+    "path_tree": true
+  },
   "agents": {
     "auto_acp": true
   },
@@ -129,17 +132,8 @@
       "markdown.move_block_up"
     ],
     "alt+w": "switch_session",
-    "page_down": "plugin.gf-tapd.diff_page_down",
-    "page_up": "plugin.gf-tapd.diff_page_up",
     "cmd+k": "unbind",
     "cmd+shift+p": "palette",
-    "?": "git.find",
-    "shift+j": "git.next_hunk",
-    "shift+k": "git.previous_hunk",
-    "ctrl+alt+h": "move_pane:left",
-    "ctrl+alt+j": "move_pane:down",
-    "ctrl+alt+k": "move_pane:up",
-    "ctrl+alt+l": "move_pane:right",
     "ctrl+\\>ctrl+\\": "text:\\x1c",
     "ctrl+\\>ctrl+k": "text:\\x1c",
     "ctrl+\\>m>h": "move_pane:left",
@@ -192,7 +186,13 @@
     "ctrl+\\>t>shift+h": "move_tab_left",
     "ctrl+\\>t>shift+l": "move_tab_right",
     "ctrl+\\>t>tab": "show_previous_tab",
-    "ctrl+\\>t>x": "close_tab"
+    "ctrl+\\>t>x": "close_tab",
+    "ctrl+alt+h": "move_pane:left",
+    "ctrl+alt+j": "move_pane:down",
+    "ctrl+alt+k": "move_pane:up",
+    "ctrl+alt+l": "move_pane:right",
+    "shift+j": "git.next_hunk",
+    "shift+k": "git.previous_hunk"
   },
   "option_as_alt": "both",
   "quick_hotkey": "cmd+\\",
