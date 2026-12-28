@@ -23,5 +23,5 @@
 	branch = master
 [submodule "tern/plugins/tern-navigation"]
 	url = git@github.com:Rossettaylm/tern-navigation.git
-	path = thirdparty/tern-navigation
+	path = tern/plugins/tern-navigation
 	branch = master
