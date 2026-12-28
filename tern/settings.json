@@ -133,6 +133,7 @@
     "page_up": "plugin.gf-tapd.diff_page_up",
     "cmd+k": "unbind",
     "cmd+shift+p": "palette",
+    "?": "git.find",
     "shift+j": "git.next_hunk",
     "shift+k": "git.previous_hunk",
     "ctrl+alt+h": "move_pane:left",
