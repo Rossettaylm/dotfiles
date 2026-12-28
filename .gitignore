@@ -100,7 +100,6 @@ zsh/fzf/claude/*.tmp
 thirdparty/*
 !thirdparty/fzf/
 !thirdparty/tpm/
-!thirdparty/tern-navigation/
 
 # -- gh --
 !gh/

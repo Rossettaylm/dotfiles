@@ -21,7 +21,7 @@
 	path = tern/plugins/gf-tapd
 	url = git@github.com:Rossettaylm/tern-gf-tapd.git
 	branch = master
-[submodule "thirdparty/tern-navigation"]
+[submodule "tern/plugins/tern-navigation"]
 	url = git@github.com:Rossettaylm/tern-navigation.git
 	path = thirdparty/tern-navigation
 	branch = master
