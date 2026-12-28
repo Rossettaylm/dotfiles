@@ -31,9 +31,6 @@
       "id": "agents"
     },
     {
-      "id": "tern-navigation/agents"
-    },
-    {
       "id": "llm-balance/balance"
     },
     {
@@ -62,7 +59,7 @@
     "alt+9": "previous_tab",
     "alt+=": "zoom",
     "alt+?": "show_commands",
-    "alt+a": "show_running",
+    "alt+a": "plugin.tern-navigation.goto",
     "alt+b": "move_pane_to_tab",
     "alt+c": "review_changes",
     "alt+d": "pip",
