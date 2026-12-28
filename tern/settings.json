@@ -67,7 +67,7 @@
       "editor.move_lines_down",
       "markdown.move_block_down"
     ],
-    "alt+e": "find_pane",
+    "alt+e": "plugin.tern-navigation.goto",
     "alt+f": "park_pane",
     "alt+h": [
       "focus_pane:left",
