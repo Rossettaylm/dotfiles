@@ -1,6 +1,6 @@
 #!/bin/bash
 
-ADB_PATH="/Users/lymanyang/Library/Android/sdk/platform-tools/adb"
+ADB_PATH="$HOME/Library/Android/sdk/platform-tools/adb"
 DEVICES_LIST=$(${ADB_PATH} devices | grep -v "devices attached")
 
 DEVICE_NAME=""

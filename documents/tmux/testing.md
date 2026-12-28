@@ -26,7 +26,7 @@ $S split-window -d
 
 ```python
 os.environ["TMUX"] = "/tmp/tmux-%d/probe,0,0" % os.getuid()
-sys.path.insert(0, "/Users/lyman/.config/tmux/scripts")
+sys.path.insert(0, os.path.expanduser("~/.config/tmux/scripts"))
 import agent_lib as lib
 lib.scan(); lib.focused_pane_id()
 ```
