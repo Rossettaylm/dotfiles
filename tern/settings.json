@@ -31,6 +31,9 @@
       "id": "agents"
     },
     {
+      "id": "tern-navigation/agents"
+    },
+    {
       "id": "llm-balance/balance"
     },
     {
