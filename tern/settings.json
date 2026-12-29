@@ -59,7 +59,7 @@
     "alt+9": "previous_tab",
     "alt+=": "zoom",
     "alt+?": "show_commands",
-    "alt+a": "plugin.tern-navigation.goto",
+    "alt+a": "plugin.tern-navigation.attention",
     "alt+b": "move_pane_to_tab",
     "alt+c": "review_changes",
     "alt+d": "pip",
