@@ -41,6 +41,8 @@
   "opacity": 80,
   "blur": 30,
   "git": {
+    "diff_split": true,
+    "diff_file_view": true,
     "path_tree": true
   },
   "agents": {
@@ -100,6 +102,7 @@
       "disasm.forward"
     ],
     "alt+shift+=": "equalize",
+    "alt+shift+b": "plugin.tern-utils.move_pane_to_new_tab",
     "alt+shift+digit_0": "move_tab_right",
     "alt+shift+digit_9": "move_tab_left",
     "alt+shift+down": [
